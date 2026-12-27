@@ -184,3 +184,128 @@ dialog #toast{bottom:calc(12px + env(safe-area-inset-bottom))}
 .withdrawn{font-size:14px;line-height:1.55;padding:12px 18px;color:#87510c;background:#fff5de}
 .withdrawn .minor{margin-top:6px}
 @media(max-width:900px){.filterbox select{font-size:16px}.filterbox:has(select){gap:7px;padding-inline:7px}}
+
+/* Language switch. The visible control stays compact, with a native picker for touch and keyboard. */
+:root[lang="ja"],[lang="ja"]{font-family:Inter,"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}
+.language{position:relative;display:inline-flex;align-items:center;justify-content:center;height:41px;gap:6px;padding-inline:10px;border:1px solid var(--line);border-radius:11px;color:#455e79;font-size:14px;white-space:nowrap}
+.language i:first-child{font-size:15px;color:#008da4}
+.language i:last-of-type{font-size:11px}
+.language:hover,.language:focus-within{background:var(--tint);color:#04738c}
+.language:focus-within{outline:2px solid #20b4c4;outline-offset:2px}
+.language select{position:absolute;inset:0;height:100%;width:100%;opacity:0;cursor:pointer;font-size:16px}
+.meta strong{font-weight:inherit}
+footer a,.tools button,#directory .head .minor,#cart .head button{flex-shrink:0;white-space:nowrap}
+.hit>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+#cart .head h2{flex:1}
+#subtotal div:first-child{white-space:nowrap}
+#details .links a{overflow-wrap:anywhere}
+@media(min-width:901px) and (max-width:1280px){
+ header .wrap{gap:12px}
+ .brand em,.bag>span{display:none}
+ nav{gap:clamp(12px,1.7vw,26px)}
+ nav button{font-size:15px;gap:5px}
+ .access{gap:8px}
+ .bag{padding-inline:10px}
+ .bag strong{padding-left:8px;margin-left:1px}
+ .meta .venue{display:none}
+ .legend span:first-child{display:none}
+ .toolbar{padding-inline:12px}
+ .tools,.legend{gap:8px;font-size:13px}
+}
+@media(min-width:901px) and (max-width:1070px){
+ .legend span:nth-child(2){display:none}
+ .brand b{font-size:20px}
+ .brand img{width:34px}
+ .brand{gap:5px}
+ .search{width:271px}
+}
+@media(min-width:901px){
+ #details .top{max-height:46%;overflow-y:auto;flex-shrink:0;scrollbar-width:thin}
+ #details .sub{flex-shrink:0}
+ #details .summary{flex-shrink:0}
+}
+@media(max-width:900px){
+ .language{height:38px;padding-inline:8px;gap:4px;font-size:13px}
+ footer{height:auto;min-height:44px;gap:12px;padding-block:9px;line-height:1.4}
+ footer a{white-space:nowrap}
+ .bag{flex-shrink:0}
+ #directory .head h2{font-size:19px}
+ .meta strong{min-width:0;text-overflow:ellipsis;overflow:hidden}
+}
+@media(max-width:650px){
+ .brand em{display:none}
+ .language{padding-inline:6px;gap:3px}
+ .access{gap:5px}
+ .bag{padding-inline:8px}
+ .bag strong{padding-left:6px}
+ .meta span:nth-child(3){flex-shrink:1;min-width:0}
+ footer{font-size:11px}
+}
+@media(max-width:500px){
+ .phone{border:0;width:31px}
+ .bag b{display:none}
+ .brand b{font-size:19px}
+ .brand img{width:28px}
+ .language{height:36px}
+ .language i:last-of-type{display:none}
+ .bag strong{border:0;padding-left:0}
+ .bag{gap:4px}
+ #cart .head{gap:10px}
+ #cart h2{font-size:18px}
+ #subtotal strong{font-size:20px}
+ #subtotal .mobile{min-width:68px;padding-inline:8px}
+ #subtotal .mobile svg{display:none}
+ #subtotal div:first-child{font-size:13px}
+}
+@media(max-width:420px){
+ .language i:first-child{display:none}
+ .language i:last-of-type{display:inline-block}
+ .brand b{font-size:18px}
+ .brand{gap:3px}
+ .tools .focus{min-width:0}
+ .tools .focus,.tools>button:first-child{font-size:13px}
+ .tools>button:first-child{gap:3px}
+ .access{gap:4px}
+ .bag strong{font-size:14px}
+ #cart .head{gap:7px;padding-inline:12px}
+ #cart .head .minor{font-size:13px}
+ #cart .head h2{font-size:16px}
+ #total .actionrow button{font-size:13px}
+ nav button{font-size:12px}
+ .meta span:nth-child(2) i{display:none}
+}
+@media(max-width:365px){
+ .brand img,.bag i,.meta span:nth-child(1) i{display:none}
+ .brand b{font-size:17px}
+ .language{padding-inline:5px}
+ .phone{width:28px}
+ .bag{padding-inline:7px}
+ .toolbar{padding-inline:6px}
+ .tools .focus{padding-inline:4px}
+ .zoom button,.tools .square{width:33px}
+ #cart .head h2{font-size:15px}
+ #cart .head{gap:5px;padding-inline:8px}
+ #cart .head .minor{font-size:12px}
+ #cart .actionrow button{font-size:12px}
+ #cart .actionrow svg{display:none}
+ #subtotal{padding-inline:8px}
+ #subtotal div:first-child{font-size:12px}
+ #subtotal .mobile{min-width:52px}
+ #subtotal strong{font-size:18px}
+}
+@media(max-width:399px){
+ .tools>button:first-child span{display:none}
+ .tools>button:first-child{width:38px}
+}
+@media(max-width:500px){
+ header .bag{max-width:33vw}
+ header .bag strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ header .brand{min-width:0}
+ header .brand b{overflow:hidden;text-overflow:ellipsis;padding-inline:2px}
+}
+@media(min-width:901px) and (max-width:1010px){
+ .tools{flex-shrink:0}
+ .meta{gap:8px}
+ .meta button{margin-left:-5px}
+ .search{flex-shrink:0}
+}

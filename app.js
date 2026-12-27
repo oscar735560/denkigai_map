@@ -1,6 +1,9 @@
 
 const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)]
+const {text: tr, term, itemNote} = I18n
 const paths={
+globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c6 5 6 15 0 20C6 17 6 7 12 2Z',
+down:'M6 9l6 6 6-6',
 qr:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h-3zM20 14h1M20 17v4h-3M13 20v1',
 
 map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3z M9 2v17m6-14v17',
@@ -40,7 +43,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&
 const storeKey='denkigai-2026-winter-1',map=$('#viewport'),paper=$('#paper'),side=$('#details'),search=$('#search'),dir=$('#directory'),cart=$('#cart'),modal=$('#modal')
 let state={q:{},fav:[],done:{},changes:{},custom:{}},current='F-3',mode='map',zone='',records=[],byKey={},timer
 try{Object.assign(state,JSON.parse(localStorage.getItem(storeKey)))}catch{}
-function save(){try{localStorage.setItem(storeKey,JSON.stringify(state))}catch{toast('浏览器无法保存，请复制购物清单备份')}}
+function save(){try{localStorage.setItem(storeKey,JSON.stringify(state))}catch{toast(tr('saveFailed'))}}
 function toast(msg){let t=$('#toast');(document.querySelector('dialog[open]:last-of-type')||document.querySelector('dialog[open]')||document.body).append(t);t.textContent=msg;t.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('show'),2100)}
 function catalog(){
  records=[];byKey={}
@@ -51,9 +54,10 @@ function catalog(){
   id,name,price,note,img,series,key:id+'_'+i,removed:booth.removed?.includes(i),legacy:booth.legacy?.includes(i)
  }))
  const rows=booth.order?[...booth.order,...(booth.legacy||[]),...(booth.removed||[])].map(i=>indexed[i]):indexed
- rows.push(...Object.values(state.custom).filter(a=>a.id===id))
+ rows.push(...Object.values(state.custom).filter(a=>a.id===id).map(a=>({...a})))
  for(let p of rows){
  p.limit=Number(p.note?.match(/限\s*(\d+)\s*件/)?.[1]||0)
+ p.searchText = norm([p.name,p.series,...['zh','ja','en'].map(lang=>itemNote(p,lang)),state.memo?.[p.key]].filter(Boolean).join(' '))
  p.base=p.price
  if(state.changes[p.key]!=null)p.price=state.changes[p.key]
  p.est=(p.id==='D-2'&&p.price>0||p.note?.includes('网店参考价'))&&state.changes[p.key]==null
@@ -64,10 +68,10 @@ function catalog(){
 }
 const qty=k=>byKey[k]?.removed?0:state.q[k]||0
 const photoURL=img=>'pics/'+img+(/\.(png|webp|jpg)$/.test(img)?'':'.jpg')
-const payLabel=id=>source[id].payment?`<small class="paylabel">${source[id].payment}</small>`:''
+const payLabel=id=>source[id].payment?`<small class="paylabel">${esc(term(source[id].payment))}</small>`:''
 function withdrawnNotice(){
  const items=Object.values(byKey).filter(p=>p.removed&&state.q[p.key])
- return items.length?`<div class="withdrawn">${items.map(p=>`<p>${p.id} · ${esc(p.name)} × ${state.q[p.key]} 已取消销售，未计入总数和金额。</p>`).join('')}<button class="minor" data-action="removeWithdrawn">移除此记录</button></div>`:''
+ return items.length?`<div class="withdrawn">${items.map(p=>`<p>${p.id} · ${esc(p.name)} × ${state.q[p.key]} ${tr("withdrawn")}</p>`).join('')}<button class="minor" data-action="removeWithdrawn">${tr("removeWithdrawn")}</button></div>`:''
 }
 function totals(id){
  let count=0,cost=0,unknown=0,approx=0,complete=0,rows=[]
@@ -78,28 +82,34 @@ function totals(id){
  }
  return {count,cost,unknown,approx,complete,rows}
 }
-function warning(t){let s=[t.unknown?`另有 ${t.unknown} 件待补价，未计入金额`:'',t.approx?`含 ${t.approx} 件参考价`:''].filter(Boolean).join(' · ');return s?`<div class="warn">${s}</div>`:''}
+function warning(t){
+ const messages=[t.unknown?tr('warning',t.unknown):'',t.approx?tr('approx',t.approx):''].filter(Boolean)
+ return messages.length?`<div class="warn">${messages.join(' · ')}</div>`:''
+}
 function gift(id,t){
- if(id==='C-2'&&t.cost>=1000)return `<div class="bonus">${icon('gift')}预计可抽奖 ${Math.floor(t.cost/1000)} 次</div>`
+ if(id==='C-2'&&t.cost>=1000)return `<div class="bonus">${icon('gift')}${tr('raffle',Math.floor(t.cost/1000))}</div>`
  if(!t.cost||id[0]!=='F')return ''
  const saga=id==='F-1',step=saga?3000:5000,n=Math.min(saga?10:Infinity,Math.floor(t.cost/step))
- return `<div class="bonus">${icon('gift')}预计${saga?'':' Lycee '}特典 ${n} 张${saga&&n===10?' · 已达单笔上限':' · 再买 '+yen(step-t.cost%step)+' 多 1 张'}</div>`
+ const message=saga&&n===10?tr('cap'):tr('more',yen(step-t.cost%step))
+ return `<div class="bonus">${icon('gift')}${tr(saga?'cards':'lycee',n)} · ${message}</div>`
 }
 function update(){
  let t=totals(),s=totals(current)
  $('#navcount').textContent=t.count;$('#navcount').hidden=!t.count
  $('.peek .code').textContent=current;$('.peek strong').textContent=boothNames[current]
- $('#cnt').textContent=t.count;$('#sum').textContent=(t.unknown||t.approx?'约 ':'')+yen(t.cost)
- $('.bag').setAttribute('aria-label','购物清单 '+t.count+' 件 '+yen(t.cost))
- $('.bag').title=`${t.unknown} 件待补价 · ${t.approx} 件参考价`
+ $('#cnt').textContent=t.count;$('#sum').textContent=(t.unknown||t.approx?tr('about'):'')+yen(t.cost)
+ for(const b of $$('[data-action="bag"]')){
+  b.setAttribute('aria-label',[tr('bag'),tr('qty',t.count),yen(t.cost)].join(' · '))
+  b.title=tr('bagTitle',t.unknown,t.approx)
+ }
  $$('.spot[data-id]').forEach(el=>{
  let id=el.dataset.id,n=totals(id).count
  el.classList.toggle('chosen',id===current);el.classList.toggle('picked',!!n)
  el.setAttribute('aria-pressed',id===current);el.querySelector('u').innerText=n;el.querySelector('u').hidden=!n
  })
- if($('#subtotal'))$('#subtotal').innerHTML=`<div>本摊小计　<b>${s.count} 件</b></div><strong>${yen(s.cost)}</strong><button class="mobile minor" data-action="bag">${icon("bag")}清单</button>${warning(s)}${gift(current,s)}`
+ if($('#subtotal'))$('#subtotal').innerHTML=`<div>${tr('subtotal')} · <b>${tr('qty',s.count)}</b></div><strong>${yen(s.cost)}</strong><button class="mobile minor" data-action="bag">${icon("bag")}${tr('shortBag')}</button>${warning(s)}${gift(current,s)}`
  if(cart.open){
- $('#total').innerHTML=`<div>预计总花费　<b>${t.count} 件</b> · 已买 ${t.complete} 件</div><strong>${yen(t.cost)}</strong>${warning(t)}<div class="actionrow"><button class="outline" data-action="copy">${icon('copy')}复制清单</button><button class="outline" data-action="export">导出文本</button><button class="primary" data-action="transfer">${icon("qr")}换设备</button></div>`
+ $('#total').innerHTML=`<div>${tr('total')} · <b>${tr('qty',t.count)}</b> · ${tr('bought',t.complete)}</div><strong>${yen(t.cost)}</strong>${warning(t)}<div class="actionrow"><button class="outline" data-action="copy">${icon('copy')}${tr('copy')}</button><button class="outline" data-action="export">${tr('export')}</button><button class="primary" data-action="transfer">${icon("qr")}${tr('transfer')}</button></div>`
  $$('.groupamt').forEach(el=>{let a=totals(el.dataset.id);el.innerText=yen(a.cost);el.closest('section').querySelector('.extra').innerHTML=warning(a)+gift(el.dataset.id,a)})
  }
  $$('.row').forEach(row=>{
@@ -112,30 +122,35 @@ function update(){
  })
 }
 const square=(action,label,ic,extra='')=>`<button class="square" data-action="${action}" aria-label="${label}" title="${label}" ${extra}>${icon(ic)}</button>`
-function heart(id){let on=state.fav.includes(id);return `<button class="square heart ${on?'on':''}" data-fav="${id}" aria-label="${on?'取消收藏':'收藏'} ${id}" aria-pressed="${on}">${icon('heart')}</button>`}
-function link([name,url]){return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon(url.startsWith('https://x.com')?'x':'ext')}${esc(name)}</a>`}
+function heart(id){let on=state.fav.includes(id);return `<button class="square heart ${on?'on':''}" data-fav="${id}" aria-label="${tr(on?'removeFav':'addFav')} ${id}" aria-pressed="${on}">${icon('heart')}</button>`}
+function link([name,url]){return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon(url.startsWith('https://x.com')?'x':'ext')}${esc(term(name))}</a>`}
 const code=id=>`<span class="code">${id}</span>`
 function row(p,inCart=false){
- const {name,price,key,note,img}=p,q=qty(key),done=state.done[key],amt=price==null?'补单价':price===0?'免费':yen(price)
- let tags=(note||'').split(' · ').filter(Boolean)
- if(state.memo?.[key])tags.push("备注 · "+state.memo[key])
- if(state.changes[key]!=null)tags.push('已改价')
- if(p.est&&!note?.includes('参考价'))tags.push('参考价')
- const meta=tags.map(x=>x==='新作'||x==='新品'?`<b>${x}</b>`:x.length<11?`<span>${esc(x)}</span>`:esc(x)).join(' ')
+ const {name,price,key,note,img}=p,q=qty(key),done=state.done[key],amt=price==null?tr('price'):price===0?tr('free'):yen(price)
+ const tags=(note||'').split(' · ').filter(Boolean).map(raw=>({
+  label:term(raw), highlight:raw==='新作'||raw==='新品', compact:raw.length<11
+ }))
+ if(state.memo?.[key])tags.push({label:tr('memo')+' · '+state.memo[key]})
+ if(state.changes[key]!=null)tags.push({label:tr('edited'),compact:true})
+ if(p.est&&!note?.includes('参考价'))tags.push({label:tr('est'),compact:true})
+ const meta=tags.map(({label,highlight,compact})=>{
+  const safe=esc(label)
+  return highlight?`<b>${safe}</b>`:compact?`<span>${safe}</span>`:safe
+ }).join(' ')
  return `<div class="row ${inCart&&done?'done':''}" data-key="${key}">
- ${inCart?`<button class="tick ${done?'on':''}" data-done="${key}" aria-label="标记买到 ${esc(name)}" aria-pressed="${!!done}">${icon(done?'check':'circle')}</button>`:''}
- ${img?`<button class="thumb" aria-haspopup="dialog" aria-controls="modal" data-img="${key}" aria-label="查看 ${esc(name)} 商品图"><img src="${photoURL(img)}" alt="" loading="lazy"></button>`:''}
- <div class="rowmain"><div class="description"><div class="prod" lang="ja">${esc(name)}</div>${meta?`<div class="tags">${meta}</div>`:''}</div>
+ ${inCart?`<button class="tick ${done?'on':''}" data-done="${key}" aria-label="${esc(tr('mark',name))}" aria-pressed="${!!done}">${icon(done?'check':'circle')}</button>`:''}
+ ${img?`<button class="thumb" aria-haspopup="dialog" aria-controls="modal" data-img="${key}" aria-label="${esc(tr('photo',name))}"><img src="${photoURL(img)}" alt="" loading="lazy"></button>`:''}
+ <div class="rowmain"><div class="description"><div class="prod" ${state.custom[key]?'dir="auto"':'lang="ja"'}>${esc(name)}</div>${meta?`<div class="tags">${meta}</div>`:''}</div>
  <div class="line">
- <button class="price ${price==null?'unknown':''}" data-edit="${key}" title="修改单价或款式备注">${amt} ${icon('edit')}${inCart?'<strong class="rowtotal"></strong>':''}</button>
- <div class="step"><button data-d="-1" aria-label="减少 ${esc(name)}">${icon('minus')}</button><input aria-label="数量 ${esc(name)}" inputmode="numeric" maxlength="3" value="${q}"><button data-d="1" aria-label="增加 ${esc(name)}">${icon('plus')}</button></div></div></div></div>`
+ <button class="price ${price==null?'unknown':''}" data-edit="${key}" title="${tr('editTitle')}">${amt} ${icon('edit')}${inCart?'<strong class="rowtotal"></strong>':''}</button>
+ <div class="step"><button data-d="-1" aria-label="${esc(tr('less',name))}">${icon('minus')}</button><input aria-label="${esc(tr('number',name))}" inputmode="numeric" maxlength="3" value="${q}"><button data-d="1" aria-label="${esc(tr('increase',name))}">${icon('plus')}</button></div></div></div></div>`
 }
 function filtersFor(list){
  if(list.length<=12)return ''
  const counts=new Map()
  for(const p of list)if(p.series)counts.set(p.series,(counts.get(p.series)||0)+1)
- const select=counts.size?`<select aria-label="按作品筛选"><option value="">全部作品</option>${[...counts].map(([s,n])=>`<option value="${esc(s)}">${esc(s)}（${n}）</option>`).join('')}</select>`:''
- return `<div class="filterbox">${select}<label>${icon('search')}<input type="search" aria-label="筛选本摊商品" placeholder="${select?'商品、角色':'筛选本摊商品'}"></label></div><div class="nothing empty" hidden>未找到匹配商品</div>`
+ const select=counts.size?`<select aria-label="${tr('series')}"><option value="">${tr('allSeries')}</option>${[...counts].map(([s,n])=>`<option value="${esc(s)}">${esc(term(s))} (${n})</option>`).join('')}</select>`:''
+ return `<div class="filterbox">${select}<label>${icon('search')}<input type="search" aria-label="${tr('filter')}" placeholder="${tr(select?'character':'filter')}"></label></div><div class="nothing empty" hidden>${tr('nothing')}</div>`
 }
 function filterProducts(){
  const box=side.querySelector('.filterbox')
@@ -144,7 +159,7 @@ function filterProducts(){
  let matches=0
  $$('#details .row').forEach(r=>{
   const p=byKey[r.dataset.key]
-  r.hidden=!!(series&&series!==p.series)||!norm(p.name+' '+p.note+' '+(state.memo?.[p.key]||'')).includes(q)
+  r.hidden=!!(series&&series!==p.series)||!p.searchText.includes(q)
   if(!r.hidden)matches++
  })
  $('.nothing').hidden=!!matches
@@ -155,11 +170,11 @@ function renderSide(keep=false){
  const previous=keep&&side.querySelector('.filterbox')
  const filterText=previous?previous.querySelector('input').value:'',series=previous?previous.querySelector('select')?.value:''
  const id=current,b=source[id],list=records.filter(x=>x.id===id),y=keep?$('.items')?.scrollTop:0
- side.innerHTML=`<button class="grip mobile" data-action="hide" aria-label="向下收起品書き"></button><div class="top"><div class="head"><div class="hero">${code(id)}<h2>${esc(boothNames[id])}</h2></div>${heart(id)}<button class="mobile square" data-action="hide" aria-label="收起">${icon('close')}</button></div>
+ side.innerHTML=`<button class="grip mobile" data-action="hide" aria-label="${tr('collapse')}"></button><div class="top"><div class="head"><div class="hero">${code(id)}<h2 lang="ja">${esc(boothNames[id])}</h2></div>${heart(id)}<button class="mobile square" data-action="hide" aria-label="${tr('closeSheet')}">${icon('close')}</button></div>
  <div class="links">${b.links.map(link).join('')}</div>
- <div class="note">${icon('info')}<span>${esc(b.note)}</span></div></div>
- <div class="line sub"><h3>品書き<small>${list.length}</small></h3><button class="minor" data-action="add">${icon('plus')}添加商品</button></div>
- <div class="items scroll">${filtersFor(list)}${list.length?list.map(p=>row(p)).join(''):`<div class="empty">${icon('file')}商品明细待确认<br>可查看上方公告，或先记下想买的商品。<br><button data-action="add" class="minor">${icon('plus')}手动添加</button></div>`}</div><div class="summary" id="subtotal" aria-live="polite"></div>`
+ <div class="note">${icon('info')}<span>${esc(I18n.note(id,b.note))}</span></div></div>
+ <div class="line sub"><h3>${tr('catalog')}<small>${list.length}</small></h3><button class="minor" data-action="add">${icon('plus')}${tr('add')}</button></div>
+ <div class="items scroll">${filtersFor(list)}${list.length?list.map(p=>row(p)).join(''):`<div class="empty">${icon('file')}${tr('pending')}<br>${tr('pendingHint')}<br><button data-action="add" class="minor">${icon('plus')}${tr('manual')}</button></div>`}</div><div class="summary" id="subtotal" aria-live="polite"></div>`
  const box=side.querySelector('.filterbox')
  if(box&&(filterText||series)){
   box.querySelector('input').value=filterText
@@ -178,7 +193,7 @@ function select(id,key){
 }
 function quantity(key,val){
  let p=byKey[key],q=Math.max(0,Math.min(999,p.limit||999,Math.trunc(Number(val)||0)))
- if(p.limit&&val>p.limit)toast(`每人限 ${p.limit} 件`)
+ if(p.limit&&val>p.limit)toast(tr('limit',p.limit))
  if(q!==qty(key))delete state.done[key]
  if(q)state.q[key]=q;else delete state.q[key]
  let tick=cart.querySelector('[data-done="'+key+'"]')
@@ -188,16 +203,16 @@ function quantity(key,val){
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s\-_・]/g,'')
 function directory(){
  if(mode==='map')return
- let word=norm(search.value.trim()),hits=word?records.filter(p=>norm(p.name+' '+p.note+' '+(state.memo?.[p.key]||'')).includes(word)):[],found=ids.filter(id=>(mode!=='fav'||state.fav.includes(id))&&(!zone||id[0]===zone)&&(!word||norm(id+boothNames[id]).includes(word)||hits.some(p=>p.id===id)))
- dir.innerHTML=`<div class="head"><h2>${word?'搜索结果':mode==='fav'?'我的收藏':'摊位一览'} <small class="muted">${found.length} 个摊位${word?' · '+hits.length+' 条商品与活动':''}</small></h2><button class="minor" data-tab="map">${icon('map')}返回地图</button></div>
- ${!word&&mode==='dir'?`<div class="filters">${['','A','B','C','D','E','F'].map(z=>`<button data-zone="${z}" class="${z===zone?'active':''}">${z||'全部'}</button>`).join('')}</div>`:''}
+ let word=norm(search.value.trim()),hits=word?records.filter(p=>p.searchText.includes(word)):[],found=ids.filter(id=>(mode!=='fav'||state.fav.includes(id))&&(!zone||id[0]===zone)&&(!word||norm(id+boothNames[id]).includes(word)||hits.some(p=>p.id===id)))
+ dir.innerHTML=`<div class="head"><h2>${tr(word?'results':mode)} <small class="muted">${tr('booths',found.length)}${word?' · '+tr('matches',hits.length):''}</small></h2><button class="minor" data-tab="map">${icon('map')}${tr('back')}</button></div>
+ ${!word&&mode==='dir'?`<div class="filters">${['','A','B','C','D','E','F'].map(z=>`<button data-zone="${z}" class="${z===zone?'active':''}">${z||tr('all')}</button>`).join('')}</div>`:''}
  <div class="grid">${found.map(id=>{
  const n=records.filter(p=>p.id===id).length
- return `<div class="entry ${current===id?'sel':''}"><button data-go="${id}">${code(id)}<span>${esc(boothNames[id])}<small>${n?n+' 条记录':'明细待确认'}</small></span></button>${heart(id)}</div>`
+ return `<div class="entry ${current===id?'sel':''}"><button data-go="${id}">${code(id)}<span>${esc(boothNames[id])}<small>${n?tr('records',n):tr('tbc')}</small></span></button>${heart(id)}</div>`
  }).join('')}</div>
- ${!found.length?`<div class="empty">${icon(mode==='fav'?'heart':'search')}${mode==='fav'?'点摊位名称旁的爱心，即可收藏。':'没有匹配项，试试其他摊位名或日文商品名。'}</div>`:''}
- ${hits.length?'<h3 class="matches">商品与活动</h3>':''}
- ${hits.map(p=>`<button class="hit" data-go="${p.id}" data-target="${p.key}">${code(p.id)}<span>${esc(p.name)}<small class="muted">${esc(p.note)}</small></span><strong>${p.price==null?'待定':p.price?yen(p.price):'免费'}</strong></button>`).join('')}`
+ ${!found.length?`<div class="empty">${icon(mode==='fav'?'heart':'search')}${tr(mode==='fav'?'noFav':'noHit')}</div>`:''}
+ ${hits.length?`<h3 class="matches">${tr('events')}</h3>`:''}
+ ${hits.map(p=>`<button class="hit" data-go="${p.id}" data-target="${p.key}">${code(p.id)}<span>${esc(p.name)}<small class="muted">${esc(itemNote(p))}</small></span><strong>${p.price==null?tr('tbd'):p.price?yen(p.price):tr('free')}</strong></button>`).join('')}`
 }
 function switchTab(tab){
  mode=tab;zone='';if(tab!=='search')search.value=''
@@ -211,26 +226,32 @@ function switchTab(tab){
 function showCart(){
  if(cart.contains($("#toast")))document.body.append($("#toast"))
  let t=totals(),scroll=cart.open?cart.querySelector('.scroll').scrollTop:0
- cart.innerHTML=`<div class="head"><h2>购物清单</h2><button class="minor" data-action="importLink">导入</button>${t.count?'<button class="minor red" data-action="clear">清空数量</button>':''}${square('close','关闭','close')}</div>
+ cart.innerHTML=`<div class="head"><h2>${tr('bag')}</h2><button class="minor" data-action="importLink">${tr('import')}</button>${t.count?`<button class="minor red" data-action="clear">${tr('clear')}</button>`:''}${square('close',tr('close'),'close')}</div>
  <div class="scroll">${withdrawnNotice()}${t.count?ids.map(id=>{
  let a=totals(id);if(!a.count)return ''
  return `<section><div class="cartgroup"><button data-go="${id}">${code(id)}<span>${esc(boothNames[id])}${payLabel(id)}</span></button><strong class="groupamt" data-id="${id}"></strong></div><div class="cartrows">${a.rows.map(p=>row(p,true)).join('')}<div class="extra"></div></div></section>`
- }).join(''):`<div class="empty">${icon('bag')}清单还是空的<br>在品書き中设置数量即可加入。<br><button data-action="close" class="primary">继续逛摊位</button></div>`}</div><div id="total" class="summary" ${!t.count?'hidden':''}></div>`
+ }).join(''):`<div class="empty">${icon('bag')}${tr("empty")}<br>${tr("emptyHint")}<br><button data-action="close" class="primary">${tr("browse")}</button></div>`}</div><div id="total" class="summary" ${!t.count?'hidden':''}></div>`
  if(!cart.open)cart.showModal()
  update();cart.querySelector('.scroll').scrollTop=scroll
 }
 function exportText(){
- let t=totals(),s=['電気外祭り 2026 WINTER','12.28　東京流通センター 第一展示場 A+B']
- for(let id of ids){let a=totals(id);if(!a.count)continue
- s.push('',id+'  '+boothNames[id]+(source[id].payment?' · '+source[id].payment:'')+'　'+yen(a.cost)+(a.unknown?' + '+a.unknown+' 件待定':''))
- for(let p of a.rows)s.push((state.done[p.key]?'☑ ':'□ ')+p.name+(state.memo?.[p.key]?' ['+state.memo[p.key]+']':'')+' × '+qty(p.key)+'　'+(p.price==null?'待定':yen(qty(p.key)*p.price))+(p.est?' 参考价':'')+(p.note?'  ('+p.note+')':''))
+ const t=totals(), lines=['電気外祭り 2026 WINTER','12.28　'+tr('address')]
+ for(const id of ids){
+  const a=totals(id)
+  if(!a.count)continue
+  lines.push('',[id+'  '+boothNames[id],term(source[id].payment),yen(a.cost),a.unknown?tr('unpriced',a.unknown):''].filter(Boolean).join(' · '))
+  for(const p of a.rows){
+   const memo=state.memo?.[p.key],q=qty(p.key)
+   lines.push((state.done[p.key]?'☑ ':'□ ')+p.name+(memo?' ['+memo+']':'')+' × '+q+'　'+
+    (p.price==null?tr('tbd'):yen(q*p.price))+(p.est?' '+tr('est'):'')+(p.note?'  ('+itemNote(p)+')':''))
+  }
  }
- s.push('',`合计 ${t.count} 件　${yen(t.cost)}${t.unknown?'，另有 '+t.unknown+' 件未计价':''}${t.approx?'，含 '+t.approx+' 件参考价':''}`)
- return s.join('\n')
+ lines.push('',[tr('sum'),tr('qty',t.count),yen(t.cost),t.unknown?tr('unpriced',t.unknown):'',t.approx?tr('approx',t.approx):''].filter(Boolean).join(' · '))
+ return lines.join('\n')
 }
 function pop(title,body){
  document.body.append($('#toast'))
- modal.innerHTML=`<div class="head"><h2>${esc(title)}</h2>${square('close','关闭','close')}</div><div class="inside">${body}</div>`;modal.showModal()
+ modal.innerHTML=`<div class="head"><h2>${esc(title)}</h2>${square('close',tr('close'),'close')}</div><div class="inside">${body}</div>`;modal.showModal()
 }
 function refresh(key){
  save();catalog();renderSide(true);directory()
@@ -239,17 +260,17 @@ function refresh(key){
 }
 function edit(key){
  let p=byKey[key],custom=!!state.custom[key],fresh=!p
- pop(fresh?'添加商品 · '+current:'编辑商品',`<form id="form">
- ${fresh||custom?`<label>商品名称<div class="field"><input required name="name" maxlength="120" placeholder="商品名、角色或规格" value="${esc(p?.name)}"></div></label>`:`<p>${esc(p.name)}</p>`}
- <label>单价（留空${fresh||custom?'表示待定':'恢复原价'}）<div class="field"><span>¥</span><input name="price" placeholder="${p?.base??'待确认'}" inputmode="numeric" maxlength="8" pattern="[0-9]*" value="${p?.price??''}"></div></label>
- <label>数量<div class="field"><input name="qty" inputmode="numeric" type="number" min="0" required max="${p?.limit||999}" value="${fresh?1:qty(key)}"></div></label>
- <label>备注<div class="field"><input name="memo" value="${esc(state.memo?.[key])}" placeholder="款式、颜色、购买提醒…" maxlength="120"></div></label>
- <div class="actionrow">${custom?'<button type="button" class="outline red" data-action="del">删除商品</button>':''}<button class="primary">保存</button></div></form>`)
- if(custom)$('[data-action="del"]').onclick=()=>{pop('删除商品',`<p>将从品書き和清单中移除「${esc(p.name)}」。</p><button class="primary" id="yes">确认删除</button>`);$('#yes').onclick=()=>{delete state.custom[key];delete state.q[key];delete state.done[key];delete state.memo?.[key];modal.close();refresh()}}
+ pop(fresh?tr('add')+' · '+current:tr('edit'),`<form id="form">
+ ${fresh||custom?`<label>${tr('name')}<div class="field"><input required name="name" maxlength="120" placeholder="${tr('nameHint')}" value="${esc(p?.name)}"></div></label>`:`<p>${esc(p.name)}</p>`}
+ <label>${tr(fresh||custom?'unitNew':'unit')}<div class="field"><span>¥</span><input name="price" placeholder="${p?.base??tr('pendingPrice')}" inputmode="numeric" maxlength="8" pattern="[0-9]*" value="${p?.price??''}"></div></label>
+ <label>${tr('quantity')}<div class="field"><input name="qty" inputmode="numeric" type="number" min="0" required max="${p?.limit||999}" value="${fresh?1:qty(key)}"></div></label>
+ <label>${tr('memo')}<div class="field"><input name="memo" value="${esc(state.memo?.[key])}" placeholder="${tr('memoHint')}" maxlength="120"></div></label>
+ <div class="actionrow">${custom?`<button type="button" class="outline red" data-action="del">${tr('del')}</button>`:''}<button class="primary">${tr('save')}</button></div></form>`)
+ if(custom)$('[data-action="del"]').onclick=()=>{pop(tr('del'),`<p>${esc(tr('deleteHint',p.name))}</p><button class="primary" id="yes">${tr('confirmDel')}</button>`);$('#yes').onclick=()=>{delete state.custom[key];delete state.q[key];delete state.done[key];delete state.memo?.[key];modal.close();refresh()}}
  $('#form').onsubmit=e=>{
  e.preventDefault();let f=new FormData(e.currentTarget),price=f.get('price')===''?null:Number(f.get('price'))
  if(fresh||custom){
- if(!f.get('name').trim())return toast('请填写商品名称')
+ if(!f.get('name').trim())return toast(tr('require'))
  key=key||'u'+Date.now();state.custom[key]={key,id:p?.id||current,name:f.get('name').trim(),price,note:'手动添加'}
  }else if(price==null||price===p.base)delete state.changes[key];else state.changes[key]=price
  state.memo??={};state.memo[key]=f.get('memo').trim()
@@ -260,7 +281,7 @@ function edit(key){
 }
 let scale=1,z=1,x=0,y=0
 function paint(){
- $('.focus').textContent=z>1.01?'全图':'摊位区'
+ $('.focus').textContent=tr(z>1.01?'full':'focus')
  let w=map.clientWidth,h=map.clientHeight,W=2048*scale*z,H=1449*scale*z
  x=W<=w?(w-W)/2:Math.min(0,Math.max(w-W,x))
  y=H<=h?(h-H)/2:Math.min(0,Math.max(h-H,y))
@@ -284,13 +305,13 @@ function zoom(target,cx=map.clientWidth/2,cy=map.clientHeight/2){
 }
 function expand(){
  let big=$('#left').classList.toggle('full')
- let e=$('[data-action="expand"]');e.innerHTML=icon(big?'close':'expand');e.title=big?'退出全屏':'全屏地图';e.setAttribute('aria-label',e.title);fit()
+ let e=$('[data-action="expand"]');e.innerHTML=icon(big?'close':'expand');e.dataset.label=big?'exit':'expand';e.title=tr(e.dataset.label);e.setAttribute('aria-label',e.title);fit()
 }
 function initMap(){
  $('#spots').innerHTML=ids.map((id,i)=>{
  let [a,b,w=86]=xy[i],n=labels[i],len=Math.max(...n.split('\n').map(line=>Array.from(line).reduce((s,c)=>s+(c.charCodeAt(0)>255?1:.61),0)))
  return `<button class="spot" data-id="${id}" aria-label="${id} ${esc(boothNames[id])}" title="${id}　${esc(boothNames[id])}" style="left:${a-(i>18?0:8)}px;top:${b-6}px;width:${w+(i>18?0:16)}px;height:98px"><b>${id}</b><span style="font-size:${Math.min(21,(w+(i>18?-4:8))/len)}px">${n}</span><u hidden></u></button>`
- }).join('')+`<button class="spot feature" style="left:807px;top:326px;width:86px;height:87px" data-action="info" aria-label="主办方本部"></button><button class="spot feature" style="left:198px;top:705px;width:88px;height:170px" data-action="stage" aria-label="DJ 舞台"></button>`
+ }).join('')+`<button class="spot feature" style="left:807px;top:326px;width:86px;height:87px" data-action="info" data-label="hq"></button><button class="spot feature" style="left:198px;top:705px;width:88px;height:170px" data-action="stage" data-label="stage"></button>`
  new ResizeObserver(()=>{fit();if(mobile()&&map.clientWidth&&!$('#left').classList.contains('full'))focusBooths()}).observe(map)
  map.addEventListener('wheel',e=>{e.preventDefault();const r=map.getBoundingClientRect();zoom(z*Math.exp(-e.deltaY*.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false})
  let pointers=new Map(),moved=false,start
@@ -343,16 +364,16 @@ document.addEventListener('click',async e=>{
  }
  if(d){let key=b.closest('.row').dataset.key;quantity(key,qty(key)+Number(d));cleanCart();return}
  if(k)return edit(k)
- if(img){let p=byKey[img];return pop('商品预览',`<figure class="product-preview"><img src="${photoURL(p.img)}" alt="${esc(p.name)}"><figcaption>${code(p.id)}<span lang="ja">${esc(p.name)}</span><strong>${p.price==null?'待补价':p.price===0?'免费':yen(p.price)}</strong></figcaption></figure>`)}
+ if(img){let p=byKey[img];return pop(tr('preview'),`<figure class="product-preview"><img src="${photoURL(p.img)}" alt="${esc(p.name)}"><figcaption>${code(p.id)}<span lang="ja">${esc(p.name)}</span><strong>${p.price==null?tr('missing'):p.price===0?tr('free'):yen(p.price)}</strong></figcaption></figure>`)}
  if(done){state.done[done]=!state.done[done];save();showCart();return}
  switch(action){
  case 'siteqr':showQR(false);break
  case 'transfer':showQR(true);break
  case 'importLink':
- pop('从旧网站导入清单','<p>在旧网站的购物清单中选择「换设备」，复制清单链接并粘贴到这里。只读取清单，不会访问链接。</p><div class="field"><input id="transferInput" autocomplete="off" aria-label="清单链接" placeholder="粘贴清单链接"></div><button id="previewImport" class="primary">预览清单</button>')
+ pop(tr('importOld'),`<p>${tr('importHint')}</p><div class="field"><input id="transferInput" autocomplete="off" aria-label="${tr('listURL')}" placeholder="${tr('paste')}"></div><button id="previewImport" class="primary">${tr('show')}</button>`)
  $('#previewImport').onclick=()=>{
   const text=$('#transferInput').value.trim(),i=text.indexOf('#w26=')
-  if(i<0)return toast('请粘贴包含清单的完整链接')
+  if(i<0)return toast(tr('invalid'))
   modal.close();readTransfer(text.slice(i))
  }
  break
@@ -371,24 +392,36 @@ document.addEventListener('click',async e=>{
  case 'add':edit();break
  case 'close':b.closest('dialog').close();break
  case 'hide':side.classList.remove('sheet');break
- case 'clear':pop('清空购物数量？','<p>保留收藏、商品、备注和修改的单价，移除所有购买数量和已买标记。</p><div class="actionrow"><button class="outline" data-action="close">取消</button><button class="primary" data-action="yesClear">确认清空</button></div>');break
+ case 'clear':pop(tr('clearTitle'),`<p>${tr('clearHint')}</p><div class="actionrow"><button class="outline" data-action="close">${tr('cancel')}</button><button class="primary" data-action="yesClear">${tr('confirmClear')}</button></div>`);break
  case 'yesClear':state.q={};state.done={};save();modal.close();showCart();break
- case 'copy':try{await navigator.clipboard.writeText(exportText());toast('清单已复制')}catch{pop('复制清单',`<textarea readonly style="width:100%;height:45vh">${esc(exportText())}</textarea>`);$('textarea').select()}break
- case 'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+exportText()],{type:'text/plain;charset=utf-8'}));a.download='電気外祭り2026冬-购物清单.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);break}
- case 'stage':pop('DJ ライブステージ',`<p>舞台在会场西侧，虚线框为站立观赏区。演出安排请查看主办方时间表。</p>${link(['舞台时间表','https://x.com/denki_guy/status/2135415687107817785'])}`);break
- case 'info':pop('電気外祭り 2026 WINTER',`<p>12 月 28 日（周一）10:00–16:00 · 免费入场<br>東京流通センター 第一展示場 A・B ホール<br>東京都大田区平和島 6-1-1</p><p>本部在出入口 ① 西侧。洗手间位于场外，出入口 ③ 可能关闭。</p><p>点击摊位查看品書き。滚轮或双指缩放，拖动平移，点百分比复位。点击价格可以改价和备注。</p><p>资料更新于 2026.12.27，部分按系列收录。未标价商品不计入总额，参考价按估价计入。非实时库存，部分来源含成人向内容。</p><p>购物数量和收藏保存在本浏览器。用购物清单里的「换设备」可以一次性导入另一台设备。普通网址不会包含购物清单。</p>${link(['活动官网','https://denkigai.net/'])}${link(['主办方 X','https://x.com/denki_guy'])}${link(['会场原图','venue.webp'])}`);break
+ case 'copy':try{await navigator.clipboard.writeText(exportText());toast(tr('copied'))}catch{pop(tr('copy'),`<textarea readonly style="width:100%;height:45vh">${esc(exportText())}</textarea>`);$('textarea').select()}break
+ case 'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+exportText()],{type:'text/plain;charset=utf-8'}));a.download=tr('filename');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);break}
+ case 'stage':pop(tr('stageTitle'),`<p>${tr('stageHint')}</p>${link([tr('stageLink'),'https://x.com/denki_guy/status/2135415687107817785'])}`);break
+ case 'info':pop('電気外祭り 2026 WINTER',`<p>${tr('date')}<br>${tr('address')}<br>${tr('street')}</p>
+  <p>${tr('where')}</p><p>${tr('how')}</p><p>${tr('source')}</p><p>${tr('storage')}</p>
+  ${link([tr('site'),'https://denkigai.net/'])}${link([tr('organizer'),'https://x.com/denki_guy'])}${link([tr('mapFile'),'venue.webp'])}`);break
  }
 })
 for(let dialog of [cart,modal]){
  dialog.addEventListener('close',()=>{if(dialog.contains($('#toast')))document.body.append($('#toast'))})
 }
-catalog();initMap();renderSide()
+// Change the visible text in place. Keep zoom, booth selection, filters and list state.
+$('#language').addEventListener('change',event=>{
+ const scroll=dir.scrollTop
+ I18n.choose(event.target.value)
+ $('.focus').textContent=tr(z>1.01?'full':'focus')
+ $('#toast').classList.remove('show')
+ renderSide(true)
+ directory()
+ dir.scrollTop=scroll
+})
+catalog();initMap();I18n.apply();renderSide()
 readTransfer()
 
 
 // Local, user-initiated snapshot. The fragment is never sent to the web server.
 function showQR(withCart){
- if(location.protocol==='file:')return toast('本地预览无法跨设备扫码，请在网站部署后使用')
+ if(location.protocol==='file:')return toast(tr('local'))
  const url=new URL(location.href)
  url.search='';url.hash=''
  if(withCart){
@@ -401,7 +434,7 @@ function showQR(withCart){
    return a
   })
   const bytes=new TextEncoder().encode(JSON.stringify([rows,state.fav]))
-  if(bytes.length>37000)return toast('清单过长，请导出文本保存')
+  if(bytes.length>37000)return toast(tr('tooLong'))
   let data='';for(const v of bytes)data+=String.fromCharCode(v)
   url.hash='w26='+btoa(data).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
  }
@@ -412,13 +445,13 @@ function showQR(withCart){
   const size=qr.getModuleCount()
   let path=''
   for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(qr.isDark(y,x))path+='M'+x+' '+y+'h1v1h-1Z'
-  picture=`<svg class="qrcode" viewBox="-4 -4 ${size+8} ${size+8}" shape-rendering="crispEdges" role="img" aria-label="${withCart?'清单':'网站'}二维码"><path fill="#13243a" d="${path}"/></svg>`
+  picture=`<svg class="qrcode" viewBox="-4 -4 ${size+8} ${size+8}" shape-rendering="crispEdges" role="img" aria-label="${tr(withCart?'qrList':'qrSite')}"><path fill="#13243a" d="${path}"/></svg>`
  }
- pop(withCart?'把清单带到另一台设备':'在手机上打开',`<div class="qrbox">${picture}<p>${picture?'用另一台设备扫码，或复制下方链接。':'清单太长，无法扫码，请复制链接。'}</p><p>${withCart?'此链接包含当前购买数量、已买标记、改价、所选商品备注和收藏。仅发给自己或信任的人，导入后两端独立保存。':'任何人都可打开会场地图，无需登录。这个网址不含你的购物清单。'}</p><input readonly aria-label="${withCart?'清单链接':'网页链接'}" value="${esc(address)}"><button id="copyURL" class="primary">${icon('copy')}复制${withCart?'清单':'网页'}链接</button></div>`)
+ pop(tr(withCart?'transferTitle':'open'),`<div class="qrbox">${picture}<p>${tr(picture?'scan':'noQR')}</p><p>${tr(withCart?'private':'public')}</p><input readonly aria-label="${tr(withCart?'listURL':'url')}" value="${esc(address)}"><button id="copyURL" class="primary">${icon('copy')}${tr(withCart?'copyList':'copySite')}</button></div>`)
  $('.qrbox input').onclick=e=>e.target.select()
  $('#copyURL').onclick=async()=>{
-   try{await navigator.clipboard.writeText(address);toast('链接已复制')}
-   catch{const input=$('.qrbox input');input.focus();input.select();input.setSelectionRange(0,input.value.length);toast('已选中链接，请手动复制')}
+   try{await navigator.clipboard.writeText(address);toast(tr('linkCopied'))}
+   catch{const input=$('.qrbox input');input.focus();input.select();input.setSelectionRange(0,input.value.length);toast(tr('selected'))}
  }
 }
 function readTransfer(input){
@@ -444,9 +477,10 @@ function readTransfer(input){
    if(qty(k)||state.changes[k]!=null||state.memo?.[k]||state.custom[k])overlap++
    const unit=custom?price:price??byKey[k].base
    if(!byKey[k]?.removed){n+=q;if(unit==null)unknown+=q;else cost+=unit*q}
-   return {k,q,price,done,memo,custom,title:custom?name:byKey[k].name+(byKey[k].removed?'（已取消销售，不计入合计）':'')}
+   return {k,q,price,done,memo,custom,title:custom?name:byKey[k].name+(byKey[k].removed?tr('removed'):'')}
   })
-  pop('导入购物清单',`<p>${n} 件 · ${yen(cost)}${unknown?'，另有 '+unknown+' 件待补价':''} · ${favs.length} 个收藏</p><p>${overlap?'其中 '+overlap+' 项已有本地记录。导入将替换这些商品的数量、价格、备注和已买标记。':'将添加到此浏览器的购物清单。'}其他商品与收藏会保留。</p><div class="previewlist">${clean.map(a=>`<p>${esc(a.title)} × ${a.q}</p>`).join('')}</div><div class="actionrow"><button class="outline" data-action="close">取消</button><button class="primary" id="confirmImport">确认导入</button></div>`)
+  const stats=[tr('qty',n),yen(cost),unknown?tr('unpriced',unknown):'',tr('favoriteCount',favs.length)]
+  pop(tr('importTitle'),`<p>${stats.filter(Boolean).join(' · ')}</p><p>${overlap?tr('overwrite',overlap):tr('merge')} ${tr('keep')}</p><div class="previewlist">${clean.map(a=>`<p>${esc(a.title)} × ${a.q}</p>`).join('')}</div><div class="actionrow"><button class="outline" data-action="close">${tr('cancel')}</button><button class="primary" id="confirmImport">${tr('confirmImport')}</button></div>`)
   $('#confirmImport').onclick=()=>{
    state.memo??={}
    for(const {k,q,price,done,memo,custom} of clean){
@@ -457,7 +491,7 @@ function readTransfer(input){
    state.fav=[...new Set([...state.fav,...favs])]
    modal.close();refresh();showCart()
   }
- }catch{toast('清单链接无效或不完整，原清单未更改')}
+ }catch{toast(tr('corrupt'))}
 }
 window.addEventListener('hashchange',readTransfer)
 let swipeY=null

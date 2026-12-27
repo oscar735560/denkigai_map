@@ -1,20 +1,41 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>電気外祭り 2026 WINTER · 会场地图与品書き</title>
-<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4f8fb"><link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>電気外祭り 2026 WINTER · 会场地图与商品一览</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f4f8fb"><link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css?v=lang1">
 </head>
 <body>
 <header><div class="wrap">
 <button class="brand" data-action="home"><img src="mark.svg" alt=""><b lang="ja">電気外祭り</b><em>2026 WINTER</em></button>
-<nav><button data-tab="map" class="active"><i data-i="map"></i>会场地图</button><button data-tab="dir"><i data-i="grid"></i>摊位一览</button><button data-tab="fav"><i data-i="heart"></i>我的收藏</button><button class="mobile navcart" data-action="bag"><i data-i="bag"></i>购物清单<b id="navcount" hidden></b></button></nav>
-<div class="access"><button data-action="siteqr" class="phone" title="手机打开" aria-label="手机打开"><i data-i="qr"></i></button><button class="bag" data-action="bag"><i data-i="bag"></i><span>购物清单</span><b id="cnt">0</b><strong id="sum">¥0</strong></button></div>
-</div></header>
+<nav>
+ <button data-tab="map" class="active"><i data-i="map"></i><span data-text="map">会场地图</span></button>
+ <button data-tab="dir"><i data-i="grid"></i><span data-text="dir">摊位一览</span></button>
+ <button data-tab="fav"><i data-i="heart"></i><span data-text="fav">我的收藏</span></button>
+ <button class="mobile navcart" data-action="bag" data-label="bag"><i data-i="bag"></i><span data-text="shortTitle">购物清单</span><b id="navcount" hidden></b></button>
+</nav>
+<div class="access">
+ <label class="language">
+  <i data-i="globe"></i><b id="languageCode" aria-hidden="true">中文</b><i data-i="down"></i>
+  <select id="language" data-label="lang" aria-label="切换语言">
+   <option value="zh" lang="zh-CN">中文</option><option value="ja" lang="ja">日本語</option><option value="en" lang="en">English</option>
+  </select>
+ </label>
+ <button data-action="siteqr" class="phone" data-label="phone"><i data-i="qr"></i></button>
+ <button class="bag" data-action="bag"><i data-i="bag"></i><span data-text="bag">购物清单</span><b id="cnt">0</b><strong id="sum">¥0</strong></button>
+</div></div></header>
 <main class="wrap">
 <div class="bar">
-<div class="meta"><span><i data-i="calendar"></i>2026.12.28 <small>周一</small></span><span><i data-i="clock"></i>10:00 – 16:00</span><span><i data-i="pin"></i>東京流通センター<small class="venue">第一展示場 A+B</small></span><button class="square" data-action="info" aria-label="活动信息"><i data-i="info"></i></button></div>
-<div class="search"><i data-i="search"></i><input type="search" placeholder="搜索摊位、品牌或商品" id="search" autocomplete="off" aria-label="搜索摊位、品牌或商品"><kbd>/</kbd></div>
+<div class="meta">
+ <span><i data-i="calendar"></i>2026.12.28 <small data-text="day">周一</small></span>
+ <span><i data-i="clock"></i>10:00 – 16:00</span>
+ <span><i data-i="pin"></i><strong data-text="venue">東京流通センター</strong><small data-text="hall" class="venue">第一展示場 A+B</small></span>
+ <button class="square" data-action="info" data-label="info"><i data-i="info"></i></button>
+</div>
+<div class="search"><i data-i="search"></i><input type="search" data-label="search" placeholder="搜索摊位、品牌或商品" id="search" autocomplete="off"><kbd>/</kbd></div>
 </div>
 <div class="layout">
 <section id="left" class="panel">
@@ -23,20 +44,21 @@
 <div id="paper"><img src="venue.webp" draggable="false" alt="電気外祭り 2026 WINTER 官方会场地图"><div id="spots"></div></div>
 </div>
 <div class="toolbar">
-<div class="legend"><span>摊位</span><span>当前选中</span><span>已加入清单</span></div>
+<div class="legend"><span data-text="booth">摊位</span><span data-text="current">当前选中</span><span data-text="onList">已加入清单</span></div>
 <div class="tools">
-<button data-action="original" title="切换原图标注"><i data-i="layers"></i><span>原图</span></button>
-<button class="focus" data-action="focus">摊位区</button><div class="zoom"><button data-action="minus" aria-label="缩小"><i data-i="minus"></i></button><button data-action="reset" id="percent" title="重置地图">100%</button><button data-action="plus" aria-label="放大"><i data-i="plus"></i></button></div>
-<button class="square" data-action="expand" title="全屏地图" aria-label="全屏地图"><i data-i="expand"></i></button>
+<button data-action="original" data-label="toggle" aria-pressed="false"><i data-i="layers"></i><span data-text="original">原图</span></button>
+<button class="focus" data-action="focus" data-text="focus">摊位区</button><div class="zoom"><button data-action="minus" data-label="minus"><i data-i="minus"></i></button><button data-action="reset" id="percent" data-label="reset">100%</button><button data-action="plus" data-label="plus"><i data-i="plus"></i></button></div>
+<button class="square" data-action="expand" data-label="expand"><i data-i="expand"></i></button>
 </div></div>
 </div>
-<button class="mobile peek" data-action="reopen"><span class="code"></span><strong></strong><span class="peeklabel">查看品書き</span></button>
+<button class="mobile peek" data-action="reopen"><span class="code"></span><strong lang="ja"></strong><span class="peeklabel" data-text="peek">查看商品</span></button>
 <div id="directory" hidden></div>
 </section>
-<button id="shade" data-action="hide" aria-label="关闭摊位"></button><aside class="panel" id="details"></aside>
+<button id="shade" data-action="hide" data-label="hide"></button><aside class="panel" id="details"></aside>
 </div>
-<footer><span>非官方购物助手 · 价格与库存以现场为准</span><a href="https://denkigai.net/" target="_blank" rel="noopener">活动官网 <i data-i="ext"></i></a></footer>
+<footer><span data-text="footer"></span><a href="https://denkigai.net/" target="_blank" rel="noopener"><span data-text="site"></span><i data-i="ext"></i></a></footer>
 </main>
 <dialog id="cart"></dialog><dialog id="modal"></dialog><div role="status" id="toast"></div>
-<script src="catalog.js"></script><script src="qr.js"></script><script src="app.js"></script>
+<script src="catalog.js"></script><script src="qr.js"></script>
+<script src="i18n.js?v=lang1"></script><script src="app.js?v=lang1"></script>
 </body></html>
